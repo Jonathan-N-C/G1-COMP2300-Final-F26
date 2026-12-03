@@ -80,7 +80,7 @@ if not database.has_list(database.user_DB):
         print("Exiting SecureDrop.")
         sys.exit(0 if success else 1)
     # Exit if no registration
-    print("Exiting SecureDrop.")    
+    print("Exiting SecureDrop.")
     sys.exit(0) 
 
 # 5 signin attempts 
