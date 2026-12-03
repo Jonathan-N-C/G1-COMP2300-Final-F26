@@ -2,12 +2,13 @@
 import os
 import json
 import base64
+import database
 from Crypto.PublicKey import RSA
 from Crypto.Signature import pss
 from Crypto.Hash import SHA256
 from Crypto.Random import get_random_bytes
 
-CA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ca")
+CA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),"data", "ca")
 
 #the part of a certificate that the CA signs: email + public key
 def _cert_body(email, public_key_pem):

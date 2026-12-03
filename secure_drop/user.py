@@ -11,7 +11,6 @@ from Crypto.PublicKey import RSA
 from Crypto.Random import get_random_bytes
 from Crypto.Protocol.KDF import scrypt
 
-
 #create rsa public and private keys and save to data/keys in specified directory
 def create_key_pair(directory, password):
      # key generation
@@ -61,7 +60,7 @@ def register(dataFile):
     usersList = database.load_list(dataFile)
     regName = input('Enter Full Name: ')
 
-    # Get new user's email (ensure no existing user with same email)
+     # Get new user's email (ensure no existing user with same email)
     # regex pattern matching the email input from the user
     emailPattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
     while not re.match(emailPattern,
