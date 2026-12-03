@@ -14,7 +14,7 @@ with open(os.path.join(CA_DIR, "ca_key.pem"), "w") as f:
 os.chmod(os.path.join(CA_DIR, "ca_key.pem"), 0o600)
 
 #CA  public key: every client uses it to verify certificates
-with open(os.path.join(BASE_DIR, "ca_pub.pem"), "w") as f:
+with open(os.path.join(CA_DIR, "ca_pub.pem"), "w") as f:
     f.write(ca_key.public_key().export_key().decode())
 
-print("CA created in", BASE_DIR)    
+print("CA created in", CA_DIR)    
