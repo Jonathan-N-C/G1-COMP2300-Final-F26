@@ -20,7 +20,7 @@ def make_listener_socket():
     return sock
 
 
-def listen(my_email):
+def listen(my_email, transfer_port):
     """Get pings and respond with pongs"""
     # answer every ping, saying who is responding 
     sock = make_listener_socket()
@@ -33,14 +33,14 @@ def listen(my_email):
 
         # don't answer our own broadcast
         if msg.get("type") == "ping" and msg.get("email") != my_email:
-            reply = {"type": "pong", "email": my_email}
+            reply = {"type": "pong", "email": my_email, "port": transfer_port}
             sock.sendto(json.dumps(reply).encode(), addr)
 
 
-def start_listener(my_email):
+def start_listener(my_email, transfer_port):
     """Starts listening for pings to check online contacts"""
     # run in background so it doesnt interfere with the shell
-    thread = threading.Thread(target=listen, args=(my_email,), daemon=True)
+    thread = threading.Thread(target=listen, args=(my_email, transfer_port), daemon=True)
     thread.start()
 
 def discover(my_email):
@@ -67,7 +67,7 @@ def discover(my_email):
         except (ValueError, UnicodeDecodeError):
             continue
         if msg.get("type") == "pong" and "email" in msg:
-            online[msg["email"]] = addr[0]   # remember their IP for sending files later
+            online[msg["email"]] = (addr[0], msg.get("port"))   # remember their IP for sending files later
 
     sock.close()
     return online

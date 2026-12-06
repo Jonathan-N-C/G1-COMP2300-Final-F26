@@ -87,6 +87,9 @@ def register(dataFile):
         pub_pem = create_key_pair(database.BASE_DIR, regPwd)
         #certificate from CA: proves this public key belongs to this email
         cert = auth.create_certificate(regEmail, pub_pem)
+        # fixes issue of creating new user while contacts list hasnt been deleted, was causing me some errors with listing contacts
+        if os.path.exists(database.contact_DB):
+            os.remove(database.contact_DB)
         with open(os.path.join(database.BASE_DIR, "data", "keys", "cert.json"), "w") as file:
             json.dump(cert, file, indent=4)
         

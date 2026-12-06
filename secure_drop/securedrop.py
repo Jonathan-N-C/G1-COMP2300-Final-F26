@@ -6,6 +6,7 @@ import contact
 import database
 import sys
 import network          # for listener
+import transfer
 
 # Shell for SecureDrop
 # do_X methods are commands to be used
@@ -92,7 +93,9 @@ for attempts in range(5):
         print("Welcome to SecureDrop.")
         print('Type "help" For Commands.')
         if __name__ == '__main__':
-            network.start_listener(session["email"])
+            server_sock, transfer_port = transfer.make_server_socket()
+            transfer.start_receiver(server_sock, lambda request: True) # just always accepting for now 
+            network.start_listener(session["email"], transfer_port)
             SecureDrop(session).cmdloop()
         sys.exit(0)
 print("Too many attempts. Try again later.\n")
