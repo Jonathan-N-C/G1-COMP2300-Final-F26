@@ -6,6 +6,7 @@ import contact
 import database
 import sys
 import network          # for listener
+import auth
 
 # Shell for SecureDrop
 # do_X methods are commands to be used
@@ -42,7 +43,7 @@ class SecureDrop(cmd.Cmd):
             print("Contact list could not be verified, it may have been tampered with.")
             return
 
-        online = network.discover(self.session["email"])
+        online = auth.online_contacts(self.session, contacts)
 
         found = [c for c in contacts if c["email"] in online]
         if not found:
@@ -92,7 +93,8 @@ for attempts in range(5):
         print("Welcome to SecureDrop.")
         print('Type "help" For Commands.')
         if __name__ == '__main__':
-            network.start_listener(session["email"])
+            port = auth.start_tls_server(session)
+            network.start_listener(port)
             SecureDrop(session).cmdloop()
         sys.exit(0)
 print("Too many attempts. Try again later.\n")

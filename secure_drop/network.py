@@ -1,5 +1,7 @@
 import json
+import re
 import socket
+import subprocess
 import threading
 import time 
 
@@ -20,7 +22,7 @@ def make_listener_socket():
     return sock
 
 
-def listen(my_email):
+def listen(my_port):
     """Get pings and respond with pongs"""
     # answer every ping, saying who is responding 
     sock = make_listener_socket()
@@ -31,27 +33,39 @@ def listen(my_email):
         except (ValueError, UnicodeDecodeError):
             continue   # ignore anything that isn't our JSON format
 
-        # don't answer our own broadcast
-        if msg.get("type") == "ping" and msg.get("email") != my_email:
-            reply = {"type": "pong", "email": my_email}
+        if msg.get("type") == "ping":
+            reply = {"type": "pong", "port": my_port}
             sock.sendto(json.dumps(reply).encode(), addr)
 
 
-def start_listener(my_email):
+def start_listener(my_port):
     """Starts listening for pings to check online contacts"""
     # run in background so it doesnt interfere with the shell
-    thread = threading.Thread(target=listen, args=(my_email,), daemon=True)
+    thread = threading.Thread(target=listen, args=(my_port,), daemon=True)
     thread.start()
 
-def discover(my_email):
-    # Broadcast a ping and collect replies, returns {email: ip} for everyone who answered
+def broadcast_addresses():
+    addresses = ["255.255.255.255"]
+    try:
+        out = subprocess.run(["ifconfig"], capture_output=True, text=True).stdout
+        addresses += re.findall(r"broadcast (\d+\.\d+\.\d+\.\d+)", out)
+    except OSError:
+        pass
+    return addresses
+
+def discover():
+    # Broadcast a ping and collect replies, returns a list of (ip, tl_port) for everyone who answered
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)   # allow sending to the broadcast address
 
-    ping = {"type": "ping", "email": my_email}
-    sock.sendto(json.dumps(ping).encode(), ("255.255.255.255", DISCOVERY_PORT))
+    ping = {"type": "ping"}
+    for address in broadcast_addresses():
+        try:
+            sock.sendto(json.dumps(ping).encode(), (address, DISCOVERY_PORT))
+        except OSError:
+            pass
 
-    online = {}
+    online = []
     deadline = time.monotonic() + DISCOVERY_TIMEOUT
     while True:
         remaining = deadline - time.monotonic()
@@ -66,8 +80,8 @@ def discover(my_email):
             msg = json.loads(data.decode())
         except (ValueError, UnicodeDecodeError):
             continue
-        if msg.get("type") == "pong" and "email" in msg:
-            online[msg["email"]] = addr[0]   # remember their IP for sending files later
+        if msg.get("type") == "pong" and "port" in msg and (addr[0], msg["port"]) not in online:
+            online.append((addr[0], msg["port"]))   # remember their IP and TLS port
 
     sock.close()
     return online

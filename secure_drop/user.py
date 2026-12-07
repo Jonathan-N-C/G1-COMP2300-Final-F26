@@ -23,7 +23,7 @@ def create_key_pair(directory, password):
 
     # store private key and encrypt with user's password
     with open(os.path.join(keys_dir, "id_rsa"), "w") as file:
-        file.write(priv_key.export_key(passphrase=password, pkcs=8, protection="scryptAndAES128-CBC").decode("utf-8"))
+        file.write(priv_key.export_key(passphrase=password, pkcs=8, protection="PBKDF2WithHMAC-SHA512AndAES256-CBC").decode("utf-8"))
 
     # store public key
     with open(os.path.join(keys_dir, "id_rsa.pub"),"w") as file:
@@ -41,7 +41,12 @@ def load_session(user, password):
     salt = base64.b64decode(user["kdfSalt"])
     aes_key = scrypt(password, salt, key_len=32, N=2**14, r=8, p=1)
 
-    return {"email": user["email"], "priv_key": priv_key, "aes_key": aes_key}
+    #TLS settings for the network part: our certificate + private key (unlocked with the password)
+    cert_path = os.path.join(keys_dir, "cert.pem")
+    key_path = os.path.join(keys_dir, "id_rsa")
+    server_ctx = auth.load_ssl_context(cert_path, key_path, password)
+    client_ctx = auth.load_client_ssl_context(cert_path, key_path, password)
+    return {"email": user["email"], "priv_key": priv_key, "aes_key": aes_key, "server_ctx": server_ctx, "client_ctx": client_ctx}
 
 # signin to user stored in dataFile
 def signin(dataFile):
@@ -86,8 +91,8 @@ def register(dataFile):
         pub_pem = create_key_pair(database.BASE_DIR, regPwd)
         #certificate from CA: proves this public key belongs to this email
         cert = auth.create_certificate(regEmail, pub_pem)
-        with open(os.path.join(database.BASE_DIR, "data", "keys", "cert.json"), "w") as file:
-            json.dump(cert, file, indent=4)
+        with open(os.path.join(database.BASE_DIR, "data", "keys", "cert.pem"), "wb") as file:
+            file.write(cert)
         
         # Add user to user.json
         usersList.append({
