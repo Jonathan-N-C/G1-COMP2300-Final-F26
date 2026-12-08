@@ -1,4 +1,5 @@
 secure_drop/data
 secure_drop/__pycache__
 *.pyc
-secure_drop/ca/ca_key.pem
+secure_drop/ca/ca_key.pem.venv/
+secure_drop/received/
