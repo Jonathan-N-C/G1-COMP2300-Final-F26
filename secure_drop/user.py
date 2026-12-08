@@ -91,6 +91,9 @@ def register(dataFile):
         pub_pem = create_key_pair(database.BASE_DIR, regPwd)
         #certificate from CA: proves this public key belongs to this email
         cert = auth.create_certificate(regEmail, pub_pem)
+
+        if os.path.exists(database.contact_DB):
+            os.remove(database.contact_DB)
         with open(os.path.join(database.BASE_DIR, "data", "keys", "cert.pem"), "wb") as file:
             file.write(cert)
         

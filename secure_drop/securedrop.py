@@ -7,6 +7,9 @@ import database
 import sys
 import network          # for listener
 import auth
+import transfer
+import os
+import threading
 
 # Shell for SecureDrop
 # do_X methods are commands to be used
@@ -19,6 +22,7 @@ class SecureDrop(cmd.Cmd):
         super().__init__()
         self.session = session
         readline.set_completer(rlcompleter.Completer(self.__dict__).complete)
+        self.pending = None
 
     # Display all commands and descriptions
     def do_help(self, arg):
@@ -56,14 +60,81 @@ class SecureDrop(cmd.Cmd):
     # Lists all online contacts
     def do_send(self, arg):
         """Send file to online contact"""
-        print(f"Send")
-    
+        parts = arg.split(maxsplit = 1)
+        if len(parts) != 2:
+            print("Use via: send <email> <filepath>")
+            return
+        email = parts[0].strip().lower()
+        path = os.path.expanduser(parts[1].strip())
+        if not os.path.isfile(path):
+            print("File not found.")
+            return
+
+        try:
+            contacts = database.load_encrypted_list(database.contact_DB, self.session["aes_key"])
+        except (ValueError, KeyError, TypeError):
+            print("Contact list could not be verified, it may have been tampered with.")
+            return
+        if not any(c["email"] == email for c in contacts):
+            print("That email is not in your contacts.")
+            return
+
+        online = network.discover(self.session["email"])
+        if email not in online:
+            print("Contact is not online.")
+            return
+        ip, port = online[email]
+
+        try:
+            result = transfer.send_file(ip, port, self.session["email"], path)
+        except (OSError, ValueError, TypeError):
+            print("Transfer failed: could not reach the contact.")
+            return
+
+        if result == "ok":
+            print("File has been successfully transferred.")
+        elif result == "rejected":
+            print("Contact has declined the transfer request.")
+        else:
+            print("Transfer failed: the received file did not match.")
+
     # Exits the shell
     def do_exit(self, arg):
         """Exit the shell"""
         print(f"Exiting...")
         self.session = None # forget the keys before quitting
         return True
+
+    # called by the receiver thread when somebody sends a file, returns True to accept
+    def ask_accept(self, request):
+        try:
+            contacts = database.load_encrypted_list(database.contact_DB, self.session["aes_key"])
+        except (ValueError, KeyError, TypeError):
+            return False
+        sender = next((c for c in contacts if c["email"] == request.get("email")), None)
+        if sender is None:
+            return False # Don't accept files from people not in contact list
+
+        pending = {"event": threading.Event(), "accept": False}
+        self.pending = pending
+        try:
+            print(f"\nContact '{sender['fullName']} <{sender['email']}>' is sending a file. Accept (y/n)?")
+            answered = pending["event"].wait(timeout=60) # waits for the answer to be passed along
+        finally:
+            self.pending = None # always clear, even if something above fails
+        return answered and pending["accept"]
+
+    # runs before commands, if file request waiting, this is for the y/n answer
+    def precmd(self, line):
+        if self.pending is not None:
+            self.pending["accept"] = line.strip().lower() == "y"
+            self.pending["event"].set()
+            return ""
+        return line
+
+    # empty line has no impact
+    def emptyline(self):
+        pass
 
     # Catches all unknown inputs
     def default(self, arg):
