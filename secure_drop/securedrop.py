@@ -79,14 +79,15 @@ class SecureDrop(cmd.Cmd):
             print("That email is not in your contacts.")
             return
 
-        online = network.discover(self.session["email"])
+        online = auth.online_contacts(self.session, contacts) # online, valid certification and added the person back
         if email not in online:
             print("Contact is not online.")
             return
         ip, port = online[email]
 
         try:
-            result = transfer.send_file(ip, port, self.session["email"], path)
+            sock = auth.create_tls_socket(ip, port, self.session) # mutual TLS and for list
+            result = transfer.send_file(sock, path)
         except (OSError, ValueError, TypeError):
             print("Transfer failed: could not reach the contact.")
             return
@@ -164,9 +165,10 @@ for attempts in range(5):
         print("Welcome to SecureDrop.")
         print('Type "help" For Commands.')
         if __name__ == '__main__':
-            port = auth.start_tls_server(session)
+            shell = SecureDrop(session)
+            port = auth.start_tls_server(session, shell.ask_accept)
             network.start_listener(port)
-            SecureDrop(session).cmdloop()
+            shell.cmdloop()
         sys.exit(0)
 print("Too many attempts. Try again later.\n")
 sys.exit(1)
