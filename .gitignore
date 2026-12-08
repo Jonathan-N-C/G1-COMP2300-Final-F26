@@ -5,3 +5,4 @@ secure_drop/ca/ca_key.pem
 secure_drop_user2
 .venv/
 secure_drop/received/
+test
