@@ -80,6 +80,28 @@ def serve(server_sock, ask):
 def start_receiver(server_sock, ask):
     threading.Thread(target=serve, args=(server_sock, ask), daemon=True).start()
 
+# send file to receiver at (ip, port) 
+def send_file(ip, port, my_email, path):
+    with socket.create_connection((ip, port), timeout=90) as sock:
+        send_msg(sock, {"type": "request", "email": my_email,
+                        "filename": os.path.basename(path),
+                        "size": os.path.getsize(path)})
+        if recv_msg(sock).get("type") != "accept":
+            return "rejected"
+        print("Contact has accepted the transfer request.")
+
+        hasher = hashlib.sha256()
+        with open(path, "rb") as file:
+            while True:
+                chunk = file.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                sock.sendall(chunk)
+                hasher.update(chunk)
+        send_msg(sock, {"type": "done", "sha256": hasher.hexdigest()})
+
+        return "ok" if recv_msg(sock).get("type") == "ok" else "fail"
+
 # encrypts file to send to an online mutual contact
 def encryptFile(receiver, dataFile):
     # get recipient id_rsa.pub
