@@ -62,6 +62,10 @@ def signin(dataFile):
 
 # register a new user and save information to dataFile
 def register(dataFile):
+    #the CA must exist before a certificate can be created
+    if not os.path.exists(auth.CA_KEY) or not os.path.exists(auth.CA_CERT):
+        print("No certificate authority found. Run 'python3 secure_drop/make_ca.py' first.")
+        return False
     usersList = database.load_list(dataFile)
     regName = input('Enter Full Name: ')
 
@@ -109,6 +113,7 @@ def register(dataFile):
         os.chmod(dataFile, 0o600) # only the owner can read the password hashes    
         print("Passwords Match.\nUser Registered.")
         return True
+    
 
     print(f"Passwords didn't match. User not registered")
     return False
